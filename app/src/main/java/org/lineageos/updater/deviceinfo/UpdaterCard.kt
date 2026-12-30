@@ -1,13 +1,14 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: JikkaOS
  * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.lineageos.updater.deviceinfo
 
 import android.graphics.RuntimeShader
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,271 +19,165 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.android.settingslib.spa.debug.UiModePreviews
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import org.lineageos.updater.R
-import kotlin.math.max
-import kotlin.math.roundToInt
 
-// Brand guide: "Mark height based on text x-height". Approximate Roboto x-height from font size.
-private const val MARK_X_HEIGHT_RATIO = 0.55f
-
-// Brand guide: "Do not warp, transform". Derive width from height to keep logo proportions.
-private const val MARK_WIDTH_MULTIPLIER = 2.5f
-
-// Brand guide: "higher numbers' lower edges". Scale the gap from the mark, not a fixed dp.
-private const val VERSION_MARK_SPACING_RATIO = 0.10f
-
-// Pattern: preferred circle radius before snapping the pattern to the card height.
-private const val PATTERN_BASE_RADIUS_DP = 25
-
-// Pattern: keep each tile proportional to the circle radius on every screen size.
-private const val PATTERN_TILE_RADIUS_RATIO = 6f
-
-private const val PATTERN_SHADER_SRC =
-    """ uniform float iTileSize;
-    uniform float iRadius;
+/* JikkaOS Crimson-on-Obsidian AMOLED AGSL Shader */
+private const val JIKKA_CRIMSON_SHADER_SRC = """
     uniform float2 iResolution;
-    layout(color) uniform half4 iPatternColor;
-    layout(color) uniform half4 iSheenColor;
-
-    float circleAlpha(float2 point, float2 center, float radius) {
-        return smoothstep(radius + 1.0, radius - 1.0, length(point - center));
-    }
-
-    float bottomSemiAlpha(float2 point, float2 center, float radius) {
-        return circleAlpha(point, center, radius) * step(center.y, point.y);
-    }
-
-    float rightSemiAlpha(float2 point, float2 center, float radius) {
-        return circleAlpha(point, center, radius) * step(center.x, point.x);
-    }
 
     half4 main(float2 fragCoord) {
-        float tileSize = iTileSize;
-        float radius = iRadius;
-        float2 local = mod(fragCoord, tileSize);
-        float hit = 0.0;
+        float2 uv = fragCoord / max(iResolution, float2(1.0, 1.0));
 
-        /* Accumulate coverage from this tile and its 8 neighbours. */
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                float2 point = local - float2(float(dx), float(dy)) * tileSize;
+        // Deep obsidian base with subtle top-right crimson bloom
+        half3 obsidian = half3(0.045, 0.025, 0.032);
+        half3 crimsonDark = half3(0.42, 0.035, 0.09);
+        half3 crimsonBright = half3(0.90, 0.10, 0.21);
 
-                /* Full circles. */
-                hit = max(hit, circleAlpha(point, float2(tileSize / 3.0, 0.0), radius));
-                hit = max(
-                    hit,
-                    circleAlpha(point, float2(tileSize * 2.0 / 3.0, tileSize / 3.0), radius)
-                );
-                hit = max(hit, circleAlpha(point, float2(0.0, tileSize * 2.0 / 3.0), radius));
+        // Flowing diagonal crimson ribbon wave
+        float wave1 = sin(uv.x * 5.2 + uv.y * 3.1) * 0.5 + 0.5;
+        float wave2 = sin(uv.x * 8.5 - uv.y * 4.4 + 1.4) * 0.5 + 0.5;
+        float ribbon = smoothstep(0.55, 0.98, wave1 * 0.65 + wave2 * 0.35);
 
-                /* Bottom semicircles. */
-                hit = max(
-                    hit,
-                    bottomSemiAlpha(
-                        point,
-                        float2(tileSize / 3.0, tileSize * 2.0 / 3.0),
-                        radius
-                    )
-                );
-                hit = max(hit, bottomSemiAlpha(point, float2(tileSize * 2.0 / 3.0, 0.0), radius));
-                hit = max(
-                    hit,
-                    bottomSemiAlpha(point, float2(0.0, tileSize / 3.0), radius)
-                );
-                hit = max(
-                    hit,
-                    bottomSemiAlpha(point, float2(tileSize / 2.0, tileSize / 2.0), radius)
-                );
-                hit = max(
-                    hit,
-                    bottomSemiAlpha(
-                        point,
-                        float2(tileSize * 5.0 / 6.0, tileSize * 5.0 / 6.0),
-                        radius
-                    )
-                );
-                hit = max(
-                    hit,
-                    bottomSemiAlpha(point, float2(tileSize / 6.0, tileSize / 6.0), radius)
-                );
+        // Radial crimson glow anchored at upper-right
+        float d = length((uv - float2(0.86, 0.18)) * float2(1.0, 0.72));
+        float glow = exp(-d * 2.4);
 
-                /* Right semicircles. */
-                hit = max(
-                    hit,
-                    rightSemiAlpha(point, float2(tileSize / 2.0, tileSize * 5.0 / 6.0), radius)
-                );
-                hit = max(
-                    hit,
-                    rightSemiAlpha(point, float2(tileSize * 5.0 / 6.0, tileSize / 6.0), radius)
-                );
-                hit = max(
-                    hit,
-                    rightSemiAlpha(point, float2(tileSize / 6.0, tileSize / 2.0), radius)
-                );
-                hit = max(
-                    hit,
-                    rightSemiAlpha(
-                        point,
-                        float2(tileSize * 2.0 / 3.0, tileSize * 2.0 / 3.0),
-                        radius
-                    )
-                );
-                hit = max(hit, rightSemiAlpha(point, float2(0.0, 0.0), radius));
-                hit = max(
-                    hit,
-                    rightSemiAlpha(point, float2(tileSize / 3.0, tileSize / 3.0), radius)
-                );
-            }
-        }
+        // Diagonal sheen band
+        float sheen = smoothstep(0.35, 0.65, uv.x * 0.7 + (1.0 - uv.y) * 0.45);
 
-        /* Layer 1 — tiled shapes at 10% opacity. */
-        float patternAlpha = 0.10 * hit * iPatternColor.a;
-        half4 pattern = half4(iPatternColor.rgb * patternAlpha, patternAlpha);
+        half3 col = obsidian;
+        col = mix(col, crimsonDark, glow * 0.85 + sheen * 0.22);
+        col = mix(col, crimsonBright, ribbon * (0.28 + glow * 0.35));
 
-        /*
-         * Layer 2 — linear sheen, clipped to the same pattern coverage.
-         * The extra 16% multiplier matches the exported design opacity.
-         */
-        float2 gradEnd = float2(iResolution.x * 1.0314, iResolution.y * 0.9208);
-        float2 dir = gradEnd;
-        float t = clamp(dot(fragCoord, dir) / dot(dir, dir), 0.0, 1.0);
-
-        float gradAlpha;
-        if (t <= 0.326923) {
-            gradAlpha = 0.16;
-        } else if (t <= 0.66) {
-            gradAlpha = mix(0.16, 1.0, (t - 0.326923) / (0.66 - 0.326923));
-        } else {
-            gradAlpha = mix(1.0, 0.08, (t - 0.66) / (1.0 - 0.66));
-        }
-
-        float sheenAlpha = gradAlpha * 0.16 * hit * iSheenColor.a;
-        half4 sheen = half4(iSheenColor.rgb * sheenAlpha, sheenAlpha);
-
-        /* Composite sheen over the base pattern. */
-        return sheen + pattern * (1.0 - sheen.a);
+        return half4(col, 1.0);
     }
 """
+
+private val JikkaCrimsonAccent = Color(0xFFE5192D)
+private val JikkaCrimsonBorder = Color(0x55FF4D63)
+private val JikkaBadgeBg = Color(0x38E5192D)
+private val JikkaKernelBg = Color(0x26FFFFFF)
+private val JikkaOnCardPrimary = Color(0xFFFDF7F8)
+private val JikkaOnCardMuted = Color(0xB8F5D5DA)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdaterCard(
     buildVersion: String,
     androidVersion: String,
+    kernelVersion: String = "6.17",
     buildDate: String,
     securityPatch: String,
     modifier: Modifier = Modifier,
     shape: Shape = CornerExtraLarge1,
-    // For narrow, short panes such as TVs': less space, and info that wraps to a new line
     compact: Boolean = false,
 ) {
-    val brandColor = colorResource(R.color.brand_primary)
-    val onBrandColor = colorResource(R.color.on_brand_surface)
-    val patternColor = colorResource(R.color.brand_pattern)
-    val sheenColor = colorResource(R.color.brand_sheen)
-
-    val density = LocalDensity.current
-    val displayLarge = MaterialTheme.typography.displayLarge
-
-    val versionStyle = remember(displayLarge) {
-        /*
-         * Brand guide: "Roboto Light version text, spaced in 8%".
-         */
-        displayLarge.copy(
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Light,
-            letterSpacing = (-0.08).em,
-            lineHeight = displayLarge.fontSize,
-        )
-    }
-
-    val markHeight = remember(versionStyle, density) {
-        with(density) { (versionStyle.fontSize.toPx() * MARK_X_HEIGHT_RATIO).toDp() }
-    }
-    val markWidth = markHeight * MARK_WIDTH_MULTIPLIER
-
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(width = 1.dp, color = JikkaCrimsonBorder, shape = shape),
         shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent,
-            contentColor = onBrandColor,
+            contentColor = JikkaOnCardPrimary,
         ),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brandColor)
-                .updaterHeaderPattern(
-                    patternColor = patternColor,
-                    sheenColor = sheenColor,
-                ),
+                .jikkaCrimsonBackground(),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(SettingsDimension.paddingLarge),
+                        .padding(
+                            start = SettingsDimension.paddingLarge,
+                            end = SettingsDimension.paddingLarge,
+                            top = SettingsDimension.paddingLarge,
+                            bottom = if (compact) 8.dp else 14.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.lineage_mark_tight),
-                        contentDescription = stringResource(R.string.brand_name),
-                        modifier = Modifier
-                            .width(markWidth)
-                            .alignBy { it.measuredHeight },
-                        contentScale = ContentScale.FillWidth,
-                        // Brand guide: "Use white when on dark backgrounds".
-                        colorFilter = ColorFilter.tint(onBrandColor),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "JIKKAOS",
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 30.sp,
+                            letterSpacing = 1.6.sp,
+                            color = JikkaOnCardPrimary,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = JikkaBadgeBg,
+                                    shape = RoundedCornerShape(999.dp),
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = JikkaCrimsonAccent,
+                                    shape = RoundedCornerShape(999.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "v$buildVersion",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.5.sp,
+                                ),
+                                color = JikkaOnCardPrimary,
+                            )
+                        }
+                    }
 
-                    Spacer(modifier = Modifier.width(markWidth * VERSION_MARK_SPACING_RATIO))
-
-                    Text(
-                        text = buildVersion,
-                        style = versionStyle,
-                        modifier = Modifier.alignByBaseline(),
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MetaPill(text = "Android $androidVersion")
+                        MetaPill(text = "Linux $kernelVersion")
+                    }
                 }
 
                 if (!compact) {
-                    Spacer(modifier = Modifier.height(SettingsSpace.medium5))
+                    Spacer(modifier = Modifier.height(SettingsSpace.medium3))
                 }
 
                 val infoModifier = Modifier
                     .fillMaxWidth()
+                    .background(Color(0x33000000))
                     .padding(
                         horizontal = SettingsDimension.paddingLarge,
-                        vertical = SettingsDimension.paddingLarge,
+                        vertical = 14.dp,
                     )
                 val infoSpacing = Arrangement.spacedBy(SettingsDimension.paddingLarge)
                 val info: @Composable () -> Unit = {
@@ -300,7 +195,6 @@ fun UpdaterCard(
                     )
                 }
                 if (compact) {
-                    // Narrow panes: move a column to the next line rather than squeezing it
                     FlowRow(
                         modifier = infoModifier,
                         horizontalArrangement = infoSpacing,
@@ -314,35 +208,38 @@ fun UpdaterCard(
     }
 }
 
-private fun Modifier.updaterHeaderPattern(
-    patternColor: Color,
-    sheenColor: Color,
-): Modifier = drawWithCache {
-    /*
-     * Snap radius to height so each border lands at a circle start or center,
-     * avoiding random cropped arcs.
-     */
-    val baseRadiusPx = PATTERN_BASE_RADIUS_DP.dp.toPx()
-    val radiusSteps = max(1, (size.height / baseRadiusPx).roundToInt())
-    val radiusPx = size.height / radiusSteps
-    val tileSizePx = radiusPx * PATTERN_TILE_RADIUS_RATIO
+@Composable
+private fun MetaPill(text: String) {
+    Box(
+        modifier = Modifier
+            .background(
+                color = JikkaKernelBg,
+                shape = RoundedCornerShape(8.dp),
+            )
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.3.sp,
+            ),
+            color = JikkaOnCardPrimary,
+        )
+    }
+}
 
-    val shader = RuntimeShader(PATTERN_SHADER_SRC).apply {
-        setFloatUniform("iTileSize", tileSizePx)
-        setFloatUniform("iRadius", radiusPx)
+private fun Modifier.jikkaCrimsonBackground(): Modifier = drawWithCache {
+    val shader = RuntimeShader(JIKKA_CRIMSON_SHADER_SRC).apply {
         setFloatUniform("iResolution", size.width, size.height)
-        setColorUniform("iPatternColor", patternColor.toArgb())
-        setColorUniform("iSheenColor", sheenColor.toArgb())
     }
     val brush = ShaderBrush(shader)
-
-    val patternLayer = obtainGraphicsLayer().apply {
+    val layer = obtainGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
         record { drawRect(brush) }
     }
-
     onDrawBehind {
-        drawLayer(patternLayer)
+        drawLayer(layer)
     }
 }
 
@@ -356,13 +253,17 @@ private fun InfoColumn(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Normal,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Medium,
             ),
+            color = JikkaOnCardMuted,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = JikkaOnCardPrimary,
         )
     }
 }
@@ -372,10 +273,11 @@ private fun InfoColumn(
 private fun UpdaterCardPreview() {
     SettingsTheme {
         UpdaterCard(
-            buildVersion = "23.2",
-            androidVersion = "16",
-            buildDate = "Feb 20",
-            securityPatch = "Feb 2026",
+            buildVersion = "2.0-alpha",
+            androidVersion = "17",
+            kernelVersion = "6.17",
+            buildDate = "Dec 30",
+            securityPatch = "Dec 2026",
             modifier = Modifier.padding(SettingsDimension.itemPadding),
         )
     }

@@ -15,6 +15,7 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
     private const val PROP_ALLOW_MAJOR_UPGRADES = "lineage.updater.allow_major_upgrades"
     private const val PROP_BUILD_DATE = "ro.build.date.utc"
     private const val PROP_BUILD_VERSION = "ro.lineage.build.version"
+    private const val PROP_JIKKA_VERSION = "ro.jikka.version"
     private const val PROP_BUILD_VERSION_INCREMENTAL = "ro.build.version.incremental"
     private const val PROP_DEVICE = "ro.lineage.device"
     private const val PROP_NEXT_DEVICE = "ro.updater.next_device"
@@ -35,6 +36,15 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
 
     @JvmStatic
     val buildVersion: String = SystemProperties.get(PROP_BUILD_VERSION, "")
+
+    @JvmStatic
+    val jikkaVersion: String = SystemProperties.get(PROP_JIKKA_VERSION, "").ifEmpty { buildVersion }
+
+    @JvmStatic
+    val kernelShortVersion: String = run {
+        val raw = System.getProperty("os.version") ?: ""
+        Regex("""^\d+\.\d+""").find(raw)?.value ?: raw.take(8).ifEmpty { "6.17" }
+    }
 
     @JvmStatic
     val buildVersionIncremental: String = SystemProperties.get(PROP_BUILD_VERSION_INCREMENTAL, "")

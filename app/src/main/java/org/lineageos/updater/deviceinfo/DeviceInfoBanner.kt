@@ -37,8 +37,9 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val locale = remember(context, configuration.locales) { StringUtil.getCurrentLocale(context) }
-    val buildVersion = remember { DeviceInfoUtils.buildVersion }
+    val buildVersion = remember { DeviceInfoUtils.jikkaVersion }
     val androidVersion = remember { DeviceInfoUtils.androidVersion }
+    val kernelVersion = remember { DeviceInfoUtils.kernelShortVersion }
     val buildDate = remember(locale) {
         DateFormat.getInstanceForSkeleton("MMMd", locale)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
@@ -51,6 +52,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
     DeviceInfoBanner(
         buildVersion = buildVersion,
         androidVersion = androidVersion,
+        kernelVersion = kernelVersion,
         buildDate = buildDate,
         securityPatch = securityPatch,
         modifier = modifier,
@@ -61,6 +63,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
 fun DeviceInfoBanner(
     buildVersion: String,
     androidVersion: String,
+    kernelVersion: String = "6.17",
     buildDate: String,
     securityPatch: String,
     modifier: Modifier = Modifier,
@@ -82,6 +85,7 @@ fun DeviceInfoBanner(
         UpdaterCard(
             buildVersion = buildVersion,
             androidVersion = androidVersion,
+            kernelVersion = kernelVersion,
             buildDate = buildDate,
             securityPatch = securityPatch,
             modifier = Modifier.fillMaxWidth(),

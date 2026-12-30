@@ -11,13 +11,12 @@
     android:orientation="horizontal"
     android:padding="24dp">
 
-    <com.google.android.material.progressindicator.CircularProgressIndicator
+    <ProgressBar
         android:id="@+id/progressBar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:indeterminate="true"
-        android:theme="@style/Theme.Material3Expressive.DayNight"
-        app:indicatorColor="?android:attr/colorAccent"/>
+        android:indeterminateTint="#E5192D" />
 
     <TextView
         android:layout_width="wrap_content"

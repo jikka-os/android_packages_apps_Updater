@@ -90,11 +90,10 @@ room {
 }
 
 dependencies {
-    compileOnly(fileTree(mapOf("dir" to "../system_libs", "include" to listOf("*.jar"))))
-
-    debugImplementation(files("../system_libs/SettingsLib.jar", "../system_libs/SpaLib.jar"))
+    compileOnly(files("../system_libs/framework.jar"))
+    implementation(files("../system_libs/SettingsLib.jar", "../system_libs/SettingsLibJava.jar", "../system_libs/SpaLib.jar"))
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.lottie.compose)
+    implementation(libs.lottie.compose)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material.icons.extended)
